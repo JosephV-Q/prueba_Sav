@@ -54,27 +54,7 @@ const SCHEMA_STATEMENTS = [
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
-  `CREATE TABLE IF NOT EXISTS menu_items (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    category TEXT NOT NULL,
-    price NUMERIC(10, 2) NOT NULL,
-    prep_time INTEGER NOT NULL,
-    description TEXT NOT NULL,
-    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-    accent TEXT NOT NULL,
-    badge TEXT NOT NULL,
-    available BOOLEAN NOT NULL DEFAULT TRUE,
-    stock_ingredient_id TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS restaurant_tables (
-    id TEXT PRIMARY KEY,
-    number TEXT UNIQUE NOT NULL,
-    zone TEXT NOT NULL,
-    seats INTEGER NOT NULL,
-    status TEXT NOT NULL,
-    waiter TEXT NOT NULL
-  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (LOWER(email))`,
   `CREATE TABLE IF NOT EXISTS stock_ingredients (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -86,9 +66,30 @@ const SCHEMA_STATEMENTS = [
     supplier TEXT NOT NULL,
     last_update TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS menu_items (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    price NUMERIC(10, 2) NOT NULL,
+    prep_time INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    accent TEXT NOT NULL,
+    badge TEXT NOT NULL,
+    available BOOLEAN NOT NULL DEFAULT TRUE,
+    stock_ingredient_id TEXT REFERENCES stock_ingredients(id) ON DELETE SET NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS restaurant_tables (
+    id TEXT PRIMARY KEY,
+    number TEXT UNIQUE NOT NULL,
+    zone TEXT NOT NULL,
+    seats INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    waiter TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS employees (
     id TEXT PRIMARY KEY,
-    user_id TEXT,
+    user_id TEXT UNIQUE REFERENCES users(id) ON DELETE SET NULL,
     name TEXT NOT NULL,
     role TEXT NOT NULL,
     area TEXT NOT NULL,
@@ -109,7 +110,7 @@ const SCHEMA_STATEMENTS = [
     elapsed_min INTEGER NOT NULL DEFAULT 0,
     notes TEXT NOT NULL DEFAULT '',
     items JSONB NOT NULL DEFAULT '[]'::jsonb,
-    created_by_user_id TEXT,
+    created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
     sort_seq SERIAL
   )`,
   `CREATE TABLE IF NOT EXISTS invoices (
@@ -138,7 +139,7 @@ const SCHEMA_STATEMENTS = [
 
 export async function seedOperationalData(sql, { reset = false } = {}) {
   if (reset) {
-    await sql.query('TRUNCATE TABLE menu_items, restaurant_tables, stock_ingredients, employees, orders, invoices, expenses RESTART IDENTITY');
+    await sql.query('TRUNCATE TABLE orders, invoices, expenses, employees, menu_items, restaurant_tables, stock_ingredients RESTART IDENTITY');
   }
 
   for (const u of SEED_USERS) {
@@ -152,6 +153,15 @@ export async function seedOperationalData(sql, { reset = false } = {}) {
 
   const [{ count: menuCount }] = await sql.query('SELECT COUNT(*)::int AS count FROM menu_items');
   if (reset || menuCount === 0) {
+    for (const s of INITIAL_STOCK) {
+      await sql.query(
+        `INSERT INTO stock_ingredients (id, name, category, qty, min_qty, unit, unit_cost, supplier, last_update)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (id) DO NOTHING`,
+        [s.id, s.name, s.category, s.qty, s.minQty, s.unit, s.unitCost, s.supplier, s.lastUpdate]
+      );
+    }
+
     for (const m of INITIAL_MENU) {
       await sql.query(
         `INSERT INTO menu_items (id, name, category, price, prep_time, description, tags, accent, badge, available, stock_ingredient_id)
@@ -167,15 +177,6 @@ export async function seedOperationalData(sql, { reset = false } = {}) {
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (id) DO NOTHING`,
         [t.id, t.number, t.zone, t.seats, t.status, t.waiter]
-      );
-    }
-
-    for (const s of INITIAL_STOCK) {
-      await sql.query(
-        `INSERT INTO stock_ingredients (id, name, category, qty, min_qty, unit, unit_cost, supplier, last_update)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (id) DO NOTHING`,
-        [s.id, s.name, s.category, s.qty, s.minQty, s.unit, s.unitCost, s.supplier, s.lastUpdate]
       );
     }
 

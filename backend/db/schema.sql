@@ -12,28 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS menu_items (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  category TEXT NOT NULL,
-  price NUMERIC(10, 2) NOT NULL,
-  prep_time INTEGER NOT NULL,
-  description TEXT NOT NULL,
-  tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-  accent TEXT NOT NULL,
-  badge TEXT NOT NULL,
-  available BOOLEAN NOT NULL DEFAULT TRUE,
-  stock_ingredient_id TEXT
-);
-
-CREATE TABLE IF NOT EXISTS restaurant_tables (
-  id TEXT PRIMARY KEY,
-  number TEXT UNIQUE NOT NULL,
-  zone TEXT NOT NULL,
-  seats INTEGER NOT NULL,
-  status TEXT NOT NULL,
-  waiter TEXT NOT NULL
-);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (LOWER(email));
 
 CREATE TABLE IF NOT EXISTS stock_ingredients (
   id TEXT PRIMARY KEY,
@@ -47,9 +26,32 @@ CREATE TABLE IF NOT EXISTS stock_ingredients (
   last_update TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS menu_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  price NUMERIC(10, 2) NOT NULL,
+  prep_time INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  accent TEXT NOT NULL,
+  badge TEXT NOT NULL,
+  available BOOLEAN NOT NULL DEFAULT TRUE,
+  stock_ingredient_id TEXT REFERENCES stock_ingredients(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS restaurant_tables (
+  id TEXT PRIMARY KEY,
+  number TEXT UNIQUE NOT NULL,
+  zone TEXT NOT NULL,
+  seats INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  waiter TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS employees (
   id TEXT PRIMARY KEY,
-  user_id TEXT,
+  user_id TEXT UNIQUE REFERENCES users(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
   role TEXT NOT NULL,
   area TEXT NOT NULL,
@@ -71,7 +73,7 @@ CREATE TABLE IF NOT EXISTS orders (
   elapsed_min INTEGER NOT NULL DEFAULT 0,
   notes TEXT NOT NULL DEFAULT '',
   items JSONB NOT NULL DEFAULT '[]'::jsonb,
-  created_by_user_id TEXT,
+  created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   sort_seq SERIAL
 );
 

@@ -5,6 +5,7 @@ import {
   createUser,
   findUserByEmail,
   findUserById,
+  isValidEmailFormat,
   listDemoUsers,
 } from '../db/repository.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
@@ -23,18 +24,28 @@ router.get('/users', async (_req, res, next) => {
 router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
-    if (!email || !password) {
+    if (!email?.trim() || typeof password !== 'string' || password.length === 0) {
       return res.status(400).json({ error: 'Ingresa tu correo y contraseña.' });
+    }
+
+    if (!isValidEmailFormat(email)) {
+      return res.status(400).json({
+        error: 'Formato de correo inválido. Usa una estructura como nombre@dominio.com o .co.',
+      });
     }
 
     const found = await findUserByEmail(email);
     if (!found || !found.passwordHash) {
-      return res.status(401).json({ error: 'Credenciales inválidas.' });
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+    }
+
+    if (found.isActive === false) {
+      return res.status(403).json({ error: 'Esta cuenta se encuentra desactivada.' });
     }
 
     const valid = await bcrypt.compare(password, found.passwordHash);
     if (!valid) {
-      return res.status(401).json({ error: 'Credenciales inválidas.' });
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
     }
 
     const user = {
@@ -55,9 +66,15 @@ router.post('/login', async (req, res, next) => {
 router.post('/register', async (req, res, next) => {
   try {
     const { fullName, email, password, role = 'cliente', area = '' } = req.body || {};
-    if (!fullName?.trim() || !email?.trim() || !password || password.length < 6) {
+    if (!fullName?.trim() || !email?.trim() || typeof password !== 'string' || password.trim().length < 6) {
       return res.status(400).json({
         error: 'Nombre completo, correo válido y contraseña de al menos 6 caracteres son requeridos.',
+      });
+    }
+
+    if (!isValidEmailFormat(email)) {
+      return res.status(400).json({
+        error: 'El correo debe tener un formato válido (ej. usuario@gmail.com, usuario@hotmail.com o nombre@empresa.co).',
       });
     }
 

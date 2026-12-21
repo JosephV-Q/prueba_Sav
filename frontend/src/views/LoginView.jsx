@@ -4,6 +4,8 @@ import {
   Briefcase,
   Calculator,
   ChefHat,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Mail,
@@ -15,6 +17,9 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import { useRestaurant } from '../context/RestaurantContext';
+
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
 
 const ROLE_META = {
   cliente: {
@@ -58,6 +63,7 @@ export function LoginView() {
   const [area, setArea] = useState('');
   const [email, setEmail] = useState('elena@savora.app');
   const [password, setPassword] = useState('Savora2026!');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [demoUsers, setDemoUsers] = useState([]);
@@ -80,12 +86,41 @@ export function LoginView() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      setError(
+        'Ingresa un correo válido con estructura nombre@dominio.com (admite Gmail, Hotmail o corporativos .co, .com, .org, etc.).'
+      );
+      return;
+    }
+
+    if (mode === 'register') {
+      if (!fullName.trim()) {
+        setError('Ingresa tu nombre completo.');
+        return;
+      }
+      if (password.trim().length < 6) {
+        setError('La contraseña debe tener al menos 6 caracteres.');
+        return;
+      }
+    } else if (!password) {
+      setError('Ingresa tu contraseña.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        await login(email, password);
+        await login(cleanEmail, password);
       } else {
-        await registerUser({ fullName, email, password, role, area });
+        await registerUser({
+          fullName: fullName.trim(),
+          email: cleanEmail,
+          password,
+          role,
+          area,
+        });
       }
     } catch (err) {
       setError(err.message || 'No se pudo iniciar sesión.');
@@ -278,10 +313,15 @@ export function LoginView() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="usuario@savora.app"
+                      placeholder="nombre@gmail.com / nombre@empresa.co"
                       className="w-full pl-9 pr-3 py-2.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
                     />
                   </div>
+                  {mode === 'register' && (
+                    <p className="text-[10px] text-[#5C6662] mt-1">
+                      Admite Gmail, Hotmail o correo corporativo (ej. <span className="font-mono">.com</span>, <span className="font-mono">.co</span>, <span className="font-mono">.org</span>).
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -291,14 +331,28 @@ export function LoginView() {
                   <div className="relative">
                     <Lock className="w-4 h-4 text-[#5C6662] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
+                      minLength={mode === 'register' ? 6 : undefined}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-9 pr-3 py-2.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
+                      className="w-full pl-9 pr-9 py-2.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C6662] hover:text-[#0F2A24] cursor-pointer"
+                      title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
+                  {mode === 'register' && (
+                    <p className="text-[10px] text-[#5C6662] mt-1">
+                      Mínimo 6 caracteres. Se protege con hash bcrypt antes de guardarse.
+                    </p>
+                  )}
                 </div>
 
                 <button

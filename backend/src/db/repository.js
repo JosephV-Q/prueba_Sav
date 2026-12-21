@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import {
   createMemoryStore,
@@ -144,6 +145,11 @@ export async function listDemoUsers() {
 }
 
 export const ALLOWED_ROLES = ['cliente', 'mesero', 'cocina', 'admin', 'contador'];
+export const EMPLOYEE_ROLES = ['mesero', 'cocina', 'admin', 'contador'];
+
+// Estructura estándar local@dominio.tld (admite gmail, hotmail, corporativos, .com, .co, .org, .com.co, etc.)
+export const EMAIL_REGEX =
+  /^[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
 
 const ROLE_DEFAULT_AREA = {
   cliente: 'Cliente Web',
@@ -153,6 +159,17 @@ const ROLE_DEFAULT_AREA = {
   contador: 'Finanzas & Tributación',
 };
 
+const EMPLOYEE_DEFAULTS_BY_ROLE = {
+  mesero: { roleLabel: 'Mesero', shift: 'Noche (16:00 - 00:00)', salary: 950 },
+  cocina: { roleLabel: 'Cocina', shift: 'Completo (12:00 - 23:00)', salary: 1450 },
+  admin: { roleLabel: 'Administrativo', shift: 'Oficina (09:00 - 18:00)', salary: 1950 },
+  contador: { roleLabel: 'Contador', shift: 'Oficina (09:00 - 17:30)', salary: 1850 },
+};
+
+export function isValidEmailFormat(email) {
+  return typeof email === 'string' && EMAIL_REGEX.test(email.trim());
+}
+
 export async function createUser({ fullName, email, password, role = 'cliente', area = '' }) {
   const normalizedRole = String(role || 'cliente').trim().toLowerCase();
   if (!ALLOWED_ROLES.includes(normalizedRole)) {
@@ -161,28 +178,44 @@ export async function createUser({ fullName, email, password, role = 'cliente', 
     throw err;
   }
 
-  const normalized = email.trim().toLowerCase();
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!isValidEmailFormat(normalizedEmail)) {
+    const err = new Error(
+      'Formato de correo inválido. Usa una estructura válida como usuario@gmail.com, usuario@hotmail.com o nombre@empresa.co.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (typeof password !== 'string' || password.trim().length < 6) {
+    const err = new Error('La contraseña debe tener al menos 6 caracteres válidos.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const cleanName = String(fullName || '').trim();
   const resolvedArea = (area && area.trim()) || ROLE_DEFAULT_AREA[normalizedRole];
   const initials =
-    fullName
-      .trim()
+    cleanName
       .split(/\s+/)
       .map((n) => n[0]?.toUpperCase() || '')
       .slice(0, 2)
       .join('') || 'SV';
   const passwordHash = await bcrypt.hash(password, 10);
-  const id = `u-${normalizedRole}-${Date.now()}`;
+  const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  const id = `u-${normalizedRole}-${uniqueSuffix}`;
+  const empDefaults = EMPLOYEE_DEFAULTS_BY_ROLE[normalizedRole];
 
   if (!hasDatabaseUrl()) {
-    if (memoryStore.users.some((u) => u.email.toLowerCase() === normalized)) {
+    if (memoryStore.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
       const err = new Error('El correo ya está registrado.');
       err.statusCode = 409;
       throw err;
     }
     const newUser = {
       id,
-      email: normalized,
-      fullName: fullName.trim(),
+      email: normalizedEmail,
+      fullName: cleanName,
       role: normalizedRole,
       area: resolvedArea,
       avatarInitials: initials,
@@ -190,11 +223,30 @@ export async function createUser({ fullName, email, password, role = 'cliente', 
       isActive: true,
     };
     memoryStore.users.push(newUser);
+
+    // Los clientes no hacen parte de la nómina; solo los roles operativos/administrativos pasan a employees.
+    if (EMPLOYEE_ROLES.includes(normalizedRole) && empDefaults) {
+      memoryStore.employees.push({
+        id: `e-${uniqueSuffix}`,
+        userId: id,
+        name: cleanName,
+        role: empDefaults.roleLabel,
+        area: resolvedArea,
+        shift: empDefaults.shift,
+        status: 'activo',
+        salary: empDefaults.salary,
+        tablesServed: 0,
+        rating: 5.0,
+      });
+    }
+
     return mapUser(newUser);
   }
 
   const sql = await ensureDbReady();
-  const existing = await sql.query('SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1', [normalized]);
+  const existing = await sql.query('SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1', [
+    normalizedEmail,
+  ]);
   if (existing.length > 0) {
     const err = new Error('El correo ya está registrado.');
     err.statusCode = 409;
@@ -205,8 +257,25 @@ export async function createUser({ fullName, email, password, role = 'cliente', 
     `INSERT INTO users (id, email, full_name, role, area, password_hash, avatar_initials)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING id, email, full_name, role, area, avatar_initials, is_active`,
-    [id, normalized, fullName.trim(), normalizedRole, resolvedArea, passwordHash, initials]
+    [id, normalizedEmail, cleanName, normalizedRole, resolvedArea, passwordHash, initials]
   );
+
+  if (EMPLOYEE_ROLES.includes(normalizedRole) && empDefaults) {
+    await sql.query(
+      `INSERT INTO employees (id, user_id, name, role, area, shift, status, salary, tables_served, rating)
+       VALUES ($1, $2, $3, $4, $5, $6, 'activo', $7, 0, 5.0)`,
+      [
+        `e-${uniqueSuffix}`,
+        id,
+        cleanName,
+        empDefaults.roleLabel,
+        resolvedArea,
+        empDefaults.shift,
+        empDefaults.salary,
+      ]
+    );
+  }
+
   return mapUser(rows[0]);
 }
 
