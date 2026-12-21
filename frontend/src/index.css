@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+    --color-forest: #0F2A24;
+    --color-forest-light: #183D34;
+    --color-sage: #2D6A4F;
+    --color-champagne: #C5A059;
+    --color-burgundy: #8B2635;
+    --color-alabaster: #F6F4EF;
+    --color-ink: #141917;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-alabaster);
+    color: var(--color-ink);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 42, 36, 0.2);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 42, 36, 0.35);
+}
+
+/* Mockup device frame subtle grid backdrop */
+.mockup-backdrop {
+  background-image: radial-gradient(rgba(15, 42, 36, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
