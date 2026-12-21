@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim();
+const API_BASE = rawApiUrl.replace(/\/+$/, '').replace(/\/api$/, '');
 const TOKEN_KEY = 'savora_auth_token';
 
 export function getStoredToken() {
