@@ -19,36 +19,43 @@ import { useRestaurant } from '../context/RestaurantContext';
 const ROLE_META = {
   cliente: {
     label: 'Cliente',
+    defaultArea: 'Cliente Web',
     icon: ShoppingBag,
     badgeClass: 'bg-[#2D6A4F]/15 text-[#2D6A4F] border-[#2D6A4F]/30',
   },
   mesero: {
     label: 'Mesero',
+    defaultArea: 'Salón Principal',
     icon: Utensils,
     badgeClass: 'bg-[#0F2A24]/10 text-[#0F2A24] border-[#0F2A24]/25',
   },
   cocina: {
     label: 'Cocina',
+    defaultArea: 'Cocina & Pase',
     icon: ChefHat,
     badgeClass: 'bg-[#8B2635]/15 text-[#8B2635] border-[#8B2635]/30',
   },
   admin: {
     label: 'Administrativo',
+    defaultArea: 'Gerencia Operativa',
     icon: Briefcase,
     badgeClass: 'bg-[#C5A059]/25 text-[#6e541e] border-[#C5A059]/50',
   },
   contador: {
     label: 'Contador',
+    defaultArea: 'Finanzas & Tributación',
     icon: Calculator,
     badgeClass: 'bg-[#183D34]/15 text-[#183D34] border-[#183D34]/30',
   },
 };
 
 export function LoginView() {
-  const { login, registerCustomer } = useRestaurant();
+  const { login, registerUser } = useRestaurant();
 
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [fullName, setFullName] = useState('');
+  const [role, setRole] = useState('cliente');
+  const [area, setArea] = useState('');
   const [email, setEmail] = useState('elena@savora.app');
   const [password, setPassword] = useState('Savora2026!');
   const [submitting, setSubmitting] = useState(false);
@@ -78,7 +85,7 @@ export function LoginView() {
       if (mode === 'login') {
         await login(email, password);
       } else {
-        await registerCustomer({ fullName, email, password });
+        await registerUser({ fullName, email, password, role, area });
       }
     } catch (err) {
       setError(err.message || 'No se pudo iniciar sesión.');
@@ -95,8 +102,9 @@ export function LoginView() {
     setSubmitting(true);
     try {
       await login(u.email, 'Savora2026!');
-    } catch (err) {
-      setError(err.message || 'Error al acceder con este usuario.');
+    } catch {
+      setPassword('');
+      setError(`Ingresa la contraseña de ${u.email} para iniciar sesión.`);
     } finally {
       setSubmitting(false);
     }
@@ -140,12 +148,12 @@ export function LoginView() {
                 Portal de Autenticación
               </p>
               <h2 className="font-display text-3xl font-semibold">
-                {mode === 'login' ? 'Iniciar Sesión' : 'Registro de Cliente'}
+                {mode === 'login' ? 'Iniciar Sesión' : 'Registro de Usuario'}
               </h2>
               <p className="text-xs text-[#F6F4EF]/75">
                 {mode === 'login'
                   ? 'Ingresa con tu cuenta de Cliente, Mesero, Cocina, Administrativo o Contador.'
-                  : 'Crea tu cuenta de cliente para realizar pedidos a domicilio o desde tu mesa.'}
+                  : 'Crea una cuenta seleccionando cualquier rol del sistema (modo muestra).'}
               </p>
             </div>
 
@@ -182,7 +190,7 @@ export function LoginView() {
                   }`}
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  Nuevo Cliente
+                  Registrar Usuario
                 </button>
               </div>
 
@@ -194,22 +202,69 @@ export function LoginView() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === 'register' && (
-                  <div>
-                    <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">
-                      Nombre Completo
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-[#5C6662] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <>
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">
+                        Nombre Completo
+                      </label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-[#5C6662] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          required
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="Ej. Andrea Castillo"
+                          className="w-full pl-9 pr-3 py-2.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-[11px] font-semibold text-[#5C6662]">
+                          Rol en el Sistema
+                        </label>
+                        <span className="text-[10px] text-[#6e541e] bg-[#C5A059]/20 px-2 py-0.5 rounded-sm font-semibold">
+                          Habilitado para muestra
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                        {Object.entries(ROLE_META).map(([roleKey, meta]) => {
+                          const Icon = meta.icon;
+                          const selected = role === roleKey;
+                          return (
+                            <button
+                              key={roleKey}
+                              type="button"
+                              onClick={() => setRole(roleKey)}
+                              className={`px-2.5 py-2 rounded-md border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                                selected
+                                  ? 'bg-[#0F2A24] text-[#F6F4EF] border-[#0F2A24]'
+                                  : 'bg-[#F6F4EF] text-[#5C6662] border-[#E5E0D5] hover:border-[#0F2A24]/50 hover:text-[#141917]'
+                              }`}
+                            >
+                              <Icon className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-[#C5A059]' : ''}`} />
+                              <span className="truncate">{meta.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">
+                        Área / Zona <span className="font-normal text-[#5C6662]/75">(opcional)</span>
+                      </label>
                       <input
                         type="text"
-                        required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Ej. Andrea Castillo"
-                        className="w-full pl-9 pr-3 py-2.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        placeholder={ROLE_META[role]?.defaultArea || 'Área asignada'}
+                        className="w-full px-3 py-2.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
                       />
                     </div>
-                  </div>
+                  </>
                 )}
 
                 <div>

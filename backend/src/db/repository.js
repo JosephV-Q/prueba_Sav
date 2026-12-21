@@ -143,16 +143,35 @@ export async function listDemoUsers() {
   return rows.map(mapUser);
 }
 
-export async function createCustomerUser({ fullName, email, password }) {
+export const ALLOWED_ROLES = ['cliente', 'mesero', 'cocina', 'admin', 'contador'];
+
+const ROLE_DEFAULT_AREA = {
+  cliente: 'Cliente Web',
+  mesero: 'Salón Principal',
+  cocina: 'Cocina & Pase',
+  admin: 'Gerencia Operativa',
+  contador: 'Finanzas & Tributación',
+};
+
+export async function createUser({ fullName, email, password, role = 'cliente', area = '' }) {
+  const normalizedRole = String(role || 'cliente').trim().toLowerCase();
+  if (!ALLOWED_ROLES.includes(normalizedRole)) {
+    const err = new Error('Rol inválido.');
+    err.statusCode = 400;
+    throw err;
+  }
+
   const normalized = email.trim().toLowerCase();
-  const initials = fullName
-    .trim()
-    .split(/\s+/)
-    .map((n) => n[0]?.toUpperCase() || '')
-    .slice(0, 2)
-    .join('') || 'CL';
+  const resolvedArea = (area && area.trim()) || ROLE_DEFAULT_AREA[normalizedRole];
+  const initials =
+    fullName
+      .trim()
+      .split(/\s+/)
+      .map((n) => n[0]?.toUpperCase() || '')
+      .slice(0, 2)
+      .join('') || 'SV';
   const passwordHash = await bcrypt.hash(password, 10);
-  const id = `u-cliente-${Date.now()}`;
+  const id = `u-${normalizedRole}-${Date.now()}`;
 
   if (!hasDatabaseUrl()) {
     if (memoryStore.users.some((u) => u.email.toLowerCase() === normalized)) {
@@ -164,8 +183,8 @@ export async function createCustomerUser({ fullName, email, password }) {
       id,
       email: normalized,
       fullName: fullName.trim(),
-      role: 'cliente',
-      area: 'Cliente Web',
+      role: normalizedRole,
+      area: resolvedArea,
       avatarInitials: initials,
       passwordHash,
       isActive: true,
@@ -184,11 +203,15 @@ export async function createCustomerUser({ fullName, email, password }) {
 
   const rows = await sql.query(
     `INSERT INTO users (id, email, full_name, role, area, password_hash, avatar_initials)
-     VALUES ($1, $2, $3, 'cliente', 'Cliente Web', $4, $5)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING id, email, full_name, role, area, avatar_initials, is_active`,
-    [id, normalized, fullName.trim(), passwordHash, initials]
+    [id, normalized, fullName.trim(), normalizedRole, resolvedArea, passwordHash, initials]
   );
   return mapUser(rows[0]);
+}
+
+export async function createCustomerUser({ fullName, email, password }) {
+  return createUser({ fullName, email, password, role: 'cliente', area: 'Cliente Web' });
 }
 
 export async function getFullState() {

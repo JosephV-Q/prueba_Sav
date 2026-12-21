@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import {
-  createCustomerUser,
+  ALLOWED_ROLES,
+  createUser,
   findUserByEmail,
   findUserById,
   listDemoUsers,
@@ -53,14 +54,27 @@ router.post('/login', async (req, res, next) => {
 
 router.post('/register', async (req, res, next) => {
   try {
-    const { fullName, email, password } = req.body || {};
-    if (!fullName || !email || !password || password.length < 6) {
+    const { fullName, email, password, role = 'cliente', area = '' } = req.body || {};
+    if (!fullName?.trim() || !email?.trim() || !password || password.length < 6) {
       return res.status(400).json({
         error: 'Nombre completo, correo válido y contraseña de al menos 6 caracteres son requeridos.',
       });
     }
 
-    const user = await createCustomerUser({ fullName, email, password });
+    const normalizedRole = String(role || 'cliente').trim().toLowerCase();
+    if (!ALLOWED_ROLES.includes(normalizedRole)) {
+      return res.status(400).json({
+        error: `Rol inválido. Los roles permitidos son: ${ALLOWED_ROLES.join(', ')}.`,
+      });
+    }
+
+    const user = await createUser({
+      fullName,
+      email,
+      password,
+      role: normalizedRole,
+      area,
+    });
     const token = signAuthToken(user);
     return res.status(201).json({ token, user });
   } catch (err) {

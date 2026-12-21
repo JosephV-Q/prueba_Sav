@@ -99,18 +99,26 @@ export function RestaurantProvider({ children }) {
     return loggedUser;
   };
 
-  const registerCustomer = async ({ fullName, email, password }) => {
+  const registerUser = async ({ fullName, email, password, role = 'cliente', area = '' }) => {
     const { token, user: createdUser } = await apiRequest('/api/auth/register', {
       method: 'POST',
-      body: { fullName, email, password },
+      body: { fullName, email, password, role, area },
       token: '',
     });
     setStoredToken(token);
     setUser(createdUser);
     setActiveRole(createdUser.role);
     await fetchState(token);
-    notify(`Cuenta creada para ${createdUser.fullName}`, 'Bienvenido a Savora Bistró & Cava', 'emerald');
+    notify(
+      `Cuenta creada para ${createdUser.fullName}`,
+      `Rol asignado: ${createdUser.role} · Bienvenido a Savora`,
+      'emerald'
+    );
     return createdUser;
+  };
+
+  const registerCustomer = async ({ fullName, email, password }) => {
+    return registerUser({ fullName, email, password, role: 'cliente', area: 'Cliente Web' });
   };
 
   const logout = () => {
@@ -307,6 +315,7 @@ export function RestaurantProvider({ children }) {
         stateLoading,
         storageMode,
         login,
+        registerUser,
         registerCustomer,
         logout,
         fetchState,
