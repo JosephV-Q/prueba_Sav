@@ -92,9 +92,14 @@ export function RestaurantProvider({ children }) {
       token: '',
     });
     setStoredToken(token);
+    try {
+      await fetchState(token);
+    } catch (err) {
+      setStoredToken('');
+      throw err;
+    }
     setUser(loggedUser);
     setActiveRole(loggedUser.role);
-    await fetchState(token);
     notify(`Bienvenido, ${loggedUser.fullName}`, `Sesión iniciada como ${loggedUser.role}`, 'emerald');
     return loggedUser;
   };
@@ -106,9 +111,14 @@ export function RestaurantProvider({ children }) {
       token: '',
     });
     setStoredToken(token);
+    try {
+      await fetchState(token);
+    } catch (err) {
+      setStoredToken('');
+      throw err;
+    }
     setUser(createdUser);
     setActiveRole(createdUser.role);
-    await fetchState(token);
     notify(
       `Cuenta creada para ${createdUser.fullName}`,
       `Rol asignado: ${createdUser.role} · Bienvenido a Savora`,

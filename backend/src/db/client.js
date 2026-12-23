@@ -146,7 +146,7 @@ export async function seedOperationalData(sql, { reset = false } = {}) {
     await sql.query(
       `INSERT INTO users (id, email, full_name, role, area, password_hash, avatar_initials)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (email) DO NOTHING`,
+       ON CONFLICT DO NOTHING`,
       [u.id, u.email, u.fullName, u.role, u.area, u.passwordHash, u.avatarInitials]
     );
   }

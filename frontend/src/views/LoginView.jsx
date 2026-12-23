@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Briefcase,
   Calculator,
@@ -7,8 +8,10 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
+  RefreshCw,
   ShoppingBag,
   Sparkles,
   User,
@@ -20,6 +23,18 @@ import { useRestaurant } from '../context/RestaurantContext';
 
 const EMAIL_REGEX =
   /^[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+
+const FALLBACK_DEMO_USERS = [
+  { id: 'u-cliente-1', email: 'valeria@savora.app', fullName: 'Valeria Gómez', role: 'cliente', area: 'Cliente Web / VIP', avatarInitials: 'VG' },
+  { id: 'u-cliente-2', email: 'lucia@savora.app', fullName: 'Lucía Fernández', role: 'cliente', area: 'Cliente Domicilio', avatarInitials: 'LF' },
+  { id: 'u-mesero-1', email: 'camila@savora.app', fullName: 'Camila Rodríguez', role: 'mesero', area: 'Salón Principal', avatarInitials: 'CR' },
+  { id: 'u-mesero-2', email: 'mateo@savora.app', fullName: 'Mateo Valdivia', role: 'mesero', area: 'Terraza & VIP', avatarInitials: 'MV' },
+  { id: 'u-mesero-3', email: 'sofia@savora.app', fullName: 'Sofía Lin', role: 'mesero', area: 'Terraza Jardín', avatarInitials: 'SL' },
+  { id: 'u-cocina-1', email: 'alejandro@savora.app', fullName: 'Chef Alejandro Cruz', role: 'cocina', area: 'Cocina Caliente & Pase', avatarInitials: 'AC' },
+  { id: 'u-cocina-2', email: 'diego@savora.app', fullName: 'Diego Paredes', role: 'cocina', area: 'Cuarto Frío & Pastelería', avatarInitials: 'DP' },
+  { id: 'u-admin-1', email: 'elena@savora.app', fullName: 'Elena Morales', role: 'admin', area: 'Gerencia Operativa', avatarInitials: 'EM' },
+  { id: 'u-contador-1', email: 'carlos@savora.app', fullName: 'Carlos Mendoza', role: 'contador', area: 'Finanzas & Tributación', avatarInitials: 'CM' },
+];
 
 const ROLE_META = {
   cliente: {
@@ -65,27 +80,44 @@ export function LoginView() {
   const [password, setPassword] = useState('Savora2026!');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submittingUserId, setSubmittingUserId] = useState(null);
   const [error, setError] = useState('');
+  const [quickError, setQuickError] = useState('');
   const [demoUsers, setDemoUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [usersError, setUsersError] = useState('');
+  const [usingFallback, setUsingFallback] = useState(false);
   const [roleFilter, setRoleFilter] = useState('todos');
 
-  useEffect(() => {
-    let active = true;
-    apiRequest('/api/auth/users', { token: '' })
-      .then((data) => {
-        if (active && Array.isArray(data.users)) {
-          setDemoUsers(data.users);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+  const loadDemoUsers = useCallback(async () => {
+    setUsersLoading(true);
+    setUsersError('');
+    try {
+      const data = await apiRequest('/api/auth/users', { token: '' });
+      if (Array.isArray(data.users) && data.users.length > 0) {
+        setDemoUsers(data.users);
+        setUsingFallback(false);
+      } else {
+        setDemoUsers(FALLBACK_DEMO_USERS);
+        setUsingFallback(true);
+      }
+    } catch (err) {
+      setUsersError(err?.message || 'No se pudo cargar la lista de usuarios desde la API.');
+      setDemoUsers(FALLBACK_DEMO_USERS);
+      setUsingFallback(true);
+    } finally {
+      setUsersLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadDemoUsers();
+  }, [loadDemoUsers]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setQuickError('');
 
     const cleanEmail = email.trim().toLowerCase();
     if (!EMAIL_REGEX.test(cleanEmail)) {
@@ -134,19 +166,33 @@ export function LoginView() {
     setEmail(u.email);
     setPassword('Savora2026!');
     setError('');
+    setQuickError('');
     setSubmitting(true);
+    setSubmittingUserId(u.id);
     try {
       await login(u.email, 'Savora2026!');
-    } catch {
-      setPassword('');
-      setError(`Ingresa la contraseña de ${u.email} para iniciar sesión.`);
+    } catch (err) {
+      if (err?.status === 401) {
+        const msg = `La cuenta ${u.email} usa una contraseña personalizada. Ingrésala en el formulario de la izquierda.`;
+        setPassword('');
+        setError(msg);
+        setQuickError(msg);
+      } else {
+        const msg = err?.message || 'No se pudo conectar con el servidor para iniciar sesión.';
+        setError(msg);
+        setQuickError(msg);
+      }
     } finally {
       setSubmitting(false);
+      setSubmittingUserId(null);
     }
   };
 
   const visibleUsers =
     roleFilter === 'todos' ? demoUsers : demoUsers.filter((u) => u.role === roleFilter);
+
+  const countByRole = (r) =>
+    r === 'todos' ? demoUsers.length : demoUsers.filter((u) => u.role === r).length;
 
   return (
     <div className="min-h-screen bg-[#F6F4EF] text-[#141917] flex flex-col justify-between">
@@ -398,47 +444,106 @@ export function LoginView() {
                         : 'bg-[#F6F4EF] text-[#5C6662] hover:text-[#141917]'
                     }`}
                   >
-                    {r}
+                    {r} ({countByRole(r)})
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {visibleUsers.map((u) => {
-                const meta = ROLE_META[u.role] || ROLE_META.cliente;
-                const Icon = meta.icon;
-                return (
+            {usersError && (
+              <div className="p-3 rounded-md bg-[#C5A059]/15 border border-[#C5A059]/45 text-xs text-[#6e541e] flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      {usingFallback
+                        ? 'Mostrando cuentas de muestra locales (sin respuesta en vivo de la API).'
+                        : 'No se pudieron cargar los usuarios.'}
+                    </p>
+                    <p className="text-[11px] opacity-90">{usersError}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadDemoUsers}
+                  disabled={usersLoading}
+                  className="px-2.5 py-1.5 rounded-md bg-[#0F2A24] text-[#F6F4EF] text-[11px] font-semibold flex items-center gap-1 shrink-0 hover:bg-[#183D34] disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${usersLoading ? 'animate-spin' : ''}`} />
+                  Reintentar
+                </button>
+              </div>
+            )}
+
+            {quickError && (
+              <div className="p-3 rounded-md bg-[#8B2635]/10 border border-[#8B2635]/30 text-xs text-[#8B2635] font-medium flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{quickError}</span>
+              </div>
+            )}
+
+            {usersLoading && demoUsers.length === 0 ? (
+              <div className="py-10 flex items-center justify-center gap-2 text-xs text-[#5C6662]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0F2A24]" />
+                <span>Cargando usuarios de muestra...</span>
+              </div>
+            ) : visibleUsers.length === 0 ? (
+              <div className="py-8 px-4 rounded-lg border border-dashed border-[#E5E0D5] text-center space-y-2">
+                <p className="text-xs text-[#5C6662]">
+                  No hay usuarios registrados en el rol seleccionado.
+                </p>
+                {roleFilter !== 'todos' && (
                   <button
-                    key={u.id}
                     type="button"
-                    disabled={submitting}
-                    onClick={() => handleQuickLogin(u)}
-                    className="p-3.5 rounded-lg border border-[#E5E0D5] bg-[#F6F4EF]/50 hover:bg-[#F6F4EF] hover:border-[#0F2A24] text-left transition flex items-center justify-between gap-3 group cursor-pointer"
+                    onClick={() => setRoleFilter('todos')}
+                    className="px-3 py-1.5 rounded-md bg-[#0F2A24] text-[#F6F4EF] text-xs font-semibold cursor-pointer"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-[#0F2A24] text-[#C5A059] font-bold text-xs flex items-center justify-center shrink-0">
-                        {u.avatarInitials}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-xs text-[#141917] truncate">{u.fullName}</p>
-                        <p className="text-[11px] text-[#5C6662] truncate">{u.email}</p>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-sm border ${meta.badgeClass}`}
-                          >
-                            <Icon className="w-3 h-3" />
-                            {meta.label}
-                          </span>
-                          <span className="text-[10px] text-[#5C6662] truncate">{u.area}</span>
+                    Ver todos los usuarios
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {visibleUsers.map((u) => {
+                  const meta = ROLE_META[u.role] || ROLE_META.cliente;
+                  const Icon = meta.icon;
+                  const isSigningIn = submittingUserId === u.id;
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleQuickLogin(u)}
+                      className="p-3.5 rounded-lg border border-[#E5E0D5] bg-[#F6F4EF]/50 hover:bg-[#F6F4EF] hover:border-[#0F2A24] disabled:opacity-60 text-left transition flex items-center justify-between gap-3 group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-full bg-[#0F2A24] text-[#C5A059] font-bold text-xs flex items-center justify-center shrink-0">
+                          {u.avatarInitials}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-xs text-[#141917] truncate">{u.fullName}</p>
+                          <p className="text-[11px] text-[#5C6662] truncate">{u.email}</p>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-sm border ${meta.badgeClass}`}
+                            >
+                              <Icon className="w-3 h-3" />
+                              {meta.label}
+                            </span>
+                            <span className="text-[10px] text-[#5C6662] truncate">{u.area}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[#5C6662] group-hover:text-[#0F2A24] group-hover:translate-x-0.5 transition shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
+                      {isSigningIn ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0F2A24] shrink-0" />
+                      ) : (
+                        <ArrowRight className="w-4 h-4 text-[#5C6662] group-hover:text-[#0F2A24] group-hover:translate-x-0.5 transition shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </main>
