@@ -241,6 +241,44 @@ export function RestaurantProvider({ children }) {
     }
   };
 
+  const updateMenuItem = async (menuId, updates) => {
+    try {
+      const data = await apiRequest(`/api/menu/${menuId}`, {
+        method: 'PATCH',
+        body: updates,
+      });
+      applyState(data.state);
+      notify(
+        `Producto actualizado: ${data.item.name}`,
+        'Cambios reflejados en Carta, Meseros y Cocina',
+        'emerald'
+      );
+      return data.item;
+    } catch (err) {
+      notify('No se pudo actualizar el producto', err.message, 'burgundy');
+      return null;
+    }
+  };
+
+  const createMenuItem = async (payload) => {
+    try {
+      const data = await apiRequest('/api/menu', {
+        method: 'POST',
+        body: payload,
+      });
+      applyState(data.state);
+      notify(
+        `Nuevo plato agregado: ${data.item.name}`,
+        'Disponible al instante en toda la suite',
+        'emerald'
+      );
+      return data.item;
+    } catch (err) {
+      notify('No se pudo crear el producto', err.message, 'burgundy');
+      return null;
+    }
+  };
+
   const restockIngredient = async (stockId, addAmount) => {
     try {
       const data = await apiRequest(`/api/stock/${stockId}/restock`, {
@@ -347,6 +385,8 @@ export function RestaurantProvider({ children }) {
         updateOrderStatus,
         settleOrderAndInvoice,
         toggleMenuAvailability,
+        updateMenuItem,
+        createMenuItem,
         restockIngredient,
         toggleEmployeeStatus,
         addEmployee,

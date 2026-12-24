@@ -9,6 +9,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useRestaurant } from '../context/RestaurantContext';
+import { DishIllustration } from '../components/DishIllustration';
 
 const STATUS_BADGE = {
   libre: { label: 'Disponible', bg: 'bg-[#2D6A4F]/10 text-[#2D6A4F] border-[#2D6A4F]/25' },
@@ -274,14 +275,19 @@ export function WaiterView() {
                     : 'border-dashed border-[#E5E0D5] opacity-40 cursor-not-allowed'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-bold text-[#C5A059] uppercase">
-                    {m.category}
-                  </span>
-                  <Plus className="w-3.5 h-3.5 text-[#0F2A24]" />
+                <div className="flex items-start gap-2.5">
+                  <DishIllustration item={m} compact />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold text-[#C5A059] uppercase truncate">
+                        {m.category}
+                      </span>
+                      <Plus className="w-3.5 h-3.5 text-[#0F2A24] shrink-0" />
+                    </div>
+                    <p className="text-xs font-semibold text-[#141917] truncate mt-0.5">{m.name}</p>
+                    <p className="text-xs font-bold text-[#0F2A24] mt-1">${m.price.toFixed(2)}</p>
+                  </div>
                 </div>
-                <p className="text-xs font-semibold text-[#141917] truncate mt-0.5">{m.name}</p>
-                <p className="text-xs font-bold text-[#0F2A24] mt-1">${m.price.toFixed(2)}</p>
               </button>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import React from 'react';
-import { CheckCircle2, Printer, X } from 'lucide-react';
+import { CheckCircle2, Download, Printer, X } from 'lucide-react';
 import { useRestaurant } from '../context/RestaurantContext';
+import { exportInvoicePDF, printInvoiceDocument } from '../utils/exportReports';
 
 export function InvoiceModal() {
   const { previewInvoice, setPreviewInvoice, notify } = useRestaurant();
@@ -91,20 +92,30 @@ export function InvoiceModal() {
             </div>
           </div>
 
-          <div className="flex gap-2 pt-2">
+          <div className="flex flex-wrap gap-2 pt-2">
             <button
               onClick={() => {
-                notify('Comprobante enviado a impresión', invoice.id, 'emerald');
-                setPreviewInvoice(null);
+                exportInvoicePDF(invoice, order);
+                notify('Factura descargada en PDF', `savora_factura_${invoice.id}.pdf`, 'emerald');
               }}
-              className="flex-1 py-2.5 rounded-md bg-[#0F2A24] text-[#F6F4EF] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#183D34] transition cursor-pointer"
+              className="flex-1 py-2.5 px-3 rounded-md bg-[#0F2A24] text-[#F6F4EF] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#183D34] transition cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-[#C5A059]" />
-              Imprimir / Enviar PDF
+              <Download className="w-4 h-4 text-[#C5A059]" />
+              Descargar PDF
+            </button>
+            <button
+              onClick={() => {
+                printInvoiceDocument(invoice, order);
+                notify('Vista de impresión preparada', invoice.id, 'emerald');
+              }}
+              className="px-3.5 py-2.5 rounded-md bg-[#F6F4EF] border border-[#E5E0D5] text-[#0F2A24] font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-[#EAE5DA] transition cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              Imprimir
             </button>
             <button
               onClick={() => setPreviewInvoice(null)}
-              className="px-4 py-2.5 rounded-md border border-[#E5E0D5] text-xs font-semibold hover:bg-[#F6F4EF] transition cursor-pointer"
+              className="px-3.5 py-2.5 rounded-md border border-[#E5E0D5] text-xs font-semibold hover:bg-[#F6F4EF] transition cursor-pointer"
             >
               Cerrar
             </button>

@@ -1,26 +1,226 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
   Boxes,
   DollarSign,
+  Download,
   Eye,
+  FileDown,
   FileText,
+  ImagePlus,
   PackagePlus,
   Plus,
+  Save,
+  Trash2,
   TrendingUp,
+  Upload,
   UserPlus,
   Users,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { useRestaurant } from '../context/RestaurantContext';
-import { WEEKLY_SALES } from '../data/mockData';
+import { MENU_CATEGORIES, WEEKLY_SALES } from '../data/mockData';
+import { DishIllustration } from '../components/DishIllustration';
+import {
+  exportInvoicePDF,
+  exportInvoicesCSV,
+  exportSalesLedgerPDF,
+  exportStockReportPDF,
+} from '../utils/exportReports';
+import { compressImageFileToDataUrl } from '../utils/imageHelpers';
 
 const ADMIN_TABS = [
   { id: 'dashboard', label: 'Dashboard de Ventas', icon: BarChart3 },
+  { id: 'menu', label: 'Carta & Imágenes', icon: UtensilsCrossed },
   { id: 'stock', label: 'Stock & Proveedores', icon: Boxes },
   { id: 'employees', label: 'Empleados & Turnos', icon: Users },
   { id: 'billing', label: 'Facturación', icon: FileText },
 ];
+
+function MenuProductEditorCard({ item, onSave, notify }) {
+  const [name, setName] = useState(item.name);
+  const [category, setCategory] = useState(item.category);
+  const [price, setPrice] = useState(String(item.price));
+  const [prepTime, setPrepTime] = useState(String(item.prepTime));
+  const [description, setDescription] = useState(item.description);
+  const [imageUrl, setImageUrl] = useState(item.imageUrl || '');
+  const [available, setAvailable] = useState(Boolean(item.available));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setName(item.name);
+    setCategory(item.category);
+    setPrice(String(item.price));
+    setPrepTime(String(item.prepTime));
+    setDescription(item.description);
+    setImageUrl(item.imageUrl || '');
+    setAvailable(Boolean(item.available));
+  }, [item]);
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      setImageUrl(dataUrl);
+      notify('Imagen cargada en vista previa', 'Pulsa "Guardar cambios" para publicarla', 'champagne');
+    } catch (err) {
+      notify('Error con la imagen', err.message, 'burgundy');
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave(item.id, {
+        name,
+        category,
+        price: Number(price),
+        prepTime: Number(prepTime),
+        description,
+        imageUrl,
+        available,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const previewItem = {
+    ...item,
+    name,
+    category,
+    prepTime: Number(prepTime) || item.prepTime,
+    imageUrl,
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="bg-white rounded-lg border border-[#E5E0D5] p-4 space-y-3 flex flex-col justify-between"
+    >
+      <div className="space-y-3">
+        <DishIllustration item={previewItem} />
+
+        <div className="space-y-1.5">
+          <label className="text-[11px] font-semibold text-[#5C6662] block">
+            Imagen del Producto (URL o archivo)
+          </label>
+          <input
+            type="text"
+            value={imageUrl.startsWith('data:') ? '' : imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            placeholder={
+              imageUrl.startsWith('data:')
+                ? 'Imagen subida desde archivo (lista para guardar)'
+                : 'https://ejemplo.com/plato.jpg'
+            }
+            className="w-full px-3 py-1.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] focus:outline-none focus:border-[#0F2A24]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <label className="flex-1 py-1.5 px-2.5 rounded-md bg-[#F6F4EF] border border-[#E5E0D5] hover:border-[#0F2A24] text-[11px] font-semibold text-[#0F2A24] flex items-center justify-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+              Subir Foto
+              <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+            </label>
+            {imageUrl && (
+              <button
+                type="button"
+                onClick={() => setImageUrl('')}
+                className="py-1.5 px-2.5 rounded-md border border-[#8B2635]/30 text-[#8B2635] hover:bg-[#8B2635]/10 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Quitar
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="col-span-2">
+            <label className="text-[11px] font-semibold text-[#5C6662] block mb-0.5">Nombre</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#5C6662] block mb-0.5">Precio (USD)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0.1"
+              required
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#5C6662] block mb-0.5">Prep. (min)</label>
+            <input
+              type="number"
+              min="1"
+              required
+              value={prepTime}
+              onChange={(e) => setPrepTime(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-[#5C6662] block mb-0.5">Categoría</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-2 py-1.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+            >
+              {MENU_CATEGORIES.filter((c) => c !== 'Todos').map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end">
+            <label className="w-full py-1.5 px-2.5 rounded-md bg-[#F6F4EF] border border-[#E5E0D5] text-xs font-semibold flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={available}
+                onChange={(e) => setAvailable(e.target.checked)}
+                className="accent-[#0F2A24]"
+              />
+              Disponible
+            </label>
+          </div>
+          <div className="col-span-2">
+            <label className="text-[11px] font-semibold text-[#5C6662] block mb-0.5">Descripción</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5] resize-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={saving}
+        className="w-full py-2 rounded-md bg-[#0F2A24] text-[#F6F4EF] text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#183D34] disabled:opacity-50 transition cursor-pointer"
+      >
+        <Save className="w-3.5 h-3.5 text-[#C5A059]" />
+        {saving ? 'Guardando...' : 'Guardar Cambios'}
+      </button>
+    </form>
+  );
+}
 
 export function AdminView() {
   const {
@@ -32,7 +232,10 @@ export function AdminView() {
     restockIngredient,
     toggleEmployeeStatus,
     addEmployee,
+    updateMenuItem,
+    createMenuItem,
     setPreviewInvoice,
+    notify,
   } = useRestaurant();
 
   const [tab, setTab] = useState('dashboard');
@@ -41,6 +244,14 @@ export function AdminView() {
   const [empRole, setEmpRole] = useState('Mesero');
   const [empArea] = useState('Salón Principal');
   const [empSalary, setEmpSalary] = useState(950);
+
+  const [showNewDish, setShowNewDish] = useState(false);
+  const [dishName, setDishName] = useState('');
+  const [dishCategory, setDishCategory] = useState('Platos Fuertes');
+  const [dishPrice, setDishPrice] = useState('');
+  const [dishPrep, setDishPrep] = useState('14');
+  const [dishDesc, setDishDesc] = useState('');
+  const [dishImageUrl, setDishImageUrl] = useState('');
 
   const totalBilledToday = invoices.reduce((s, inv) => s + inv.total, 0);
   const avgTicket = invoices.length ? totalBilledToday / invoices.length : 0;
@@ -62,6 +273,39 @@ export function AdminView() {
     });
     setEmpName('');
     setShowNewEmp(false);
+  };
+
+  const handleNewDishFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      setDishImageUrl(dataUrl);
+    } catch (err) {
+      notify('Error con la imagen', err.message, 'burgundy');
+    }
+  };
+
+  const handleCreateDish = async (e) => {
+    e.preventDefault();
+    if (!dishName.trim() || !dishPrice) return;
+    const created = await createMenuItem({
+      name: dishName,
+      category: dishCategory,
+      price: Number(dishPrice),
+      prepTime: Number(dishPrep || 12),
+      description: dishDesc,
+      imageUrl: dishImageUrl,
+    });
+    if (created) {
+      setDishName('');
+      setDishPrice('');
+      setDishPrep('14');
+      setDishDesc('');
+      setDishImageUrl('');
+      setShowNewDish(false);
+    }
   };
 
   return (
@@ -238,7 +482,134 @@ export function AdminView() {
         </div>
       )}
 
-      {/* TAB 2: STOCK & PROVEEDORES */}
+      {/* TAB 2: CARTA & IMÁGENES DE PRODUCTOS */}
+      {tab === 'menu' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-lg border border-[#E5E0D5] p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-2xl font-bold text-[#0F2A24]">
+                Personalización de Carta & Imágenes de Productos
+              </h3>
+              <p className="text-xs text-[#5C6662]">
+                Sube una foto desde tu equipo o pega una URL de imagen para cada plato. Se guarda en Neon DB y se actualiza al instante en Clientes y Meseros.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowNewDish(!showNewDish)}
+              className="px-4 py-2 rounded-md bg-[#0F2A24] text-[#F6F4EF] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#183D34] cursor-pointer"
+            >
+              <ImagePlus className="w-4 h-4 text-[#C5A059]" />
+              Nuevo Producto
+            </button>
+          </div>
+
+          {showNewDish && (
+            <form
+              onSubmit={handleCreateDish}
+              className="bg-white rounded-lg border border-[#C5A059] p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+            >
+              <div className="sm:col-span-4">
+                <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">
+                  Nombre del Producto
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={dishName}
+                  onChange={(e) => setDishName(e.target.value)}
+                  placeholder="Ej. Ceviche de Corvina & Mango"
+                  className="w-full px-3 py-2 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">Categoría</label>
+                <select
+                  value={dishCategory}
+                  onChange={(e) => setDishCategory(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+                >
+                  {MENU_CATEGORIES.filter((c) => c !== 'Todos').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">Precio (USD)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.1"
+                  required
+                  value={dishPrice}
+                  onChange={(e) => setDishPrice(e.target.value)}
+                  placeholder="24.00"
+                  className="w-full px-3 py-2 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">Tiempo Prep. (min)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={dishPrep}
+                  onChange={(e) => setDishPrep(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">Descripción</label>
+                <input
+                  type="text"
+                  value={dishDesc}
+                  onChange={(e) => setDishDesc(e.target.value)}
+                  placeholder="Ingredientes principales y presentación..."
+                  className="w-full px-3 py-2 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="text-[11px] font-semibold text-[#5C6662] block mb-1">
+                  URL de Imagen (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={dishImageUrl.startsWith('data:') ? '' : dishImageUrl}
+                  onChange={(e) => setDishImageUrl(e.target.value)}
+                  placeholder={dishImageUrl.startsWith('data:') ? 'Imagen cargada desde archivo' : 'https://...'}
+                  className="w-full px-3 py-2 text-xs rounded-md bg-[#F6F4EF] border border-[#E5E0D5]"
+                />
+              </div>
+              <div className="sm:col-span-3 flex gap-2">
+                <label className="py-2 px-3 rounded-md bg-[#F6F4EF] border border-[#E5E0D5] text-xs font-semibold flex items-center gap-1 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#C5A059]" />
+                  Foto
+                  <input type="file" accept="image/*" onChange={handleNewDishFile} className="hidden" />
+                </label>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 px-4 rounded-md bg-[#2D6A4F] text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Crear
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {menu.map((item) => (
+              <MenuProductEditorCard
+                key={item.id}
+                item={item}
+                onSave={updateMenuItem}
+                notify={notify}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: STOCK & PROVEEDORES */}
       {tab === 'stock' && (
         <div className="bg-white rounded-lg border border-[#E5E0D5] p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -250,6 +621,16 @@ export function AdminView() {
                 Al reponer stock se genera automáticamente la orden de compra en el módulo del Contador.
               </p>
             </div>
+            <button
+              onClick={() => {
+                exportStockReportPDF(stock);
+                notify('Inventario exportado en PDF', 'Reporte de stock descargado', 'emerald');
+              }}
+              className="px-3.5 py-2 rounded-md bg-[#0F2A24] text-[#F6F4EF] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#183D34] cursor-pointer"
+            >
+              <FileDown className="w-4 h-4 text-[#C5A059]" />
+              Exportar Stock (PDF)
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -445,13 +826,41 @@ export function AdminView() {
       {/* TAB 4: FACTURACIÓN */}
       {tab === 'billing' && (
         <div className="bg-white rounded-lg border border-[#E5E0D5] p-5 shadow-xs space-y-4">
-          <div>
-            <h3 className="font-display text-2xl font-bold text-[#0F2A24]">
-              Historial de Facturación Electrónica
-            </h3>
-            <p className="text-xs text-[#5C6662]">
-              Comprobantes emitidos desde Compras Web y Punto de Venta Salón.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-2xl font-bold text-[#0F2A24]">
+                Historial de Facturación Electrónica
+              </h3>
+              <p className="text-xs text-[#5C6662]">
+                Comprobantes emitidos desde Compras Web y Punto de Venta Salón.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => {
+                  exportSalesLedgerPDF({
+                    invoices,
+                    title: 'Historial de Facturación Electrónica',
+                    filePrefix: 'savora_facturacion',
+                  });
+                  notify('Facturación exportada en PDF', 'Reporte descargado correctamente', 'emerald');
+                }}
+                className="px-3.5 py-2 rounded-md bg-[#0F2A24] text-[#F6F4EF] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#183D34] cursor-pointer"
+              >
+                <FileDown className="w-4 h-4 text-[#C5A059]" />
+                Exportar (PDF)
+              </button>
+              <button
+                onClick={() => {
+                  exportInvoicesCSV(invoices);
+                  notify('Facturación exportada en CSV', 'Archivo CSV descargado', 'emerald');
+                }}
+                className="px-3.5 py-2 rounded-md bg-[#F6F4EF] border border-[#E5E0D5] hover:border-[#0F2A24] text-xs font-semibold text-[#0F2A24] flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Exportar (CSV)
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -478,12 +887,23 @@ export function AdminView() {
                         ${inv.total.toFixed(2)}
                       </td>
                       <td className="py-3 px-2 text-right">
-                        <button
-                          onClick={() => setPreviewInvoice({ invoice: inv, order: ord })}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F6F4EF] hover:bg-[#0F2A24] hover:text-white transition font-semibold cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" /> Ver
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => setPreviewInvoice({ invoice: inv, order: ord })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F6F4EF] hover:bg-[#0F2A24] hover:text-white transition font-semibold cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> Ver
+                          </button>
+                          <button
+                            onClick={() => {
+                              exportInvoicePDF(inv, ord);
+                              notify('Factura PDF descargada', inv.id, 'emerald');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0F2A24] text-[#F6F4EF] hover:bg-[#183D34] transition font-semibold cursor-pointer"
+                          >
+                            <FileDown className="w-3.5 h-3.5 text-[#C5A059]" /> PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

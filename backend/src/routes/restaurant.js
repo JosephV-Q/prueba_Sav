@@ -3,6 +3,7 @@ import {
   changeOrderStatus,
   createEmployee,
   createExpense,
+  createMenuItem,
   createOrder,
   getFullState,
   payExpense,
@@ -11,6 +12,7 @@ import {
   rotateEmployeeStatus,
   settleOrder,
   toggleMenuItem,
+  updateMenuItem,
 } from '../db/repository.js';
 import { requireAuth, requireRoles } from '../middleware/auth.js';
 
@@ -108,6 +110,29 @@ router.patch('/menu/:id/toggle', requireRoles('cocina', 'admin'), async (req, re
     }
     const state = await getFullState();
     return res.json({ item, state });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/menu/:id', requireRoles('admin'), async (req, res, next) => {
+  try {
+    const item = await updateMenuItem(req.params.id, req.body || {});
+    if (!item) {
+      return res.status(404).json({ error: 'Producto no encontrado.' });
+    }
+    const state = await getFullState();
+    return res.json({ item, state });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/menu', requireRoles('admin'), async (req, res, next) => {
+  try {
+    const item = await createMenuItem(req.body || {});
+    const state = await getFullState();
+    return res.status(201).json({ item, state });
   } catch (err) {
     return next(err);
   }

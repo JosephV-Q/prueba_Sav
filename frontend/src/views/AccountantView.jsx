@@ -4,12 +4,20 @@ import {
   CheckCircle2,
   Download,
   Eye,
+  FileDown,
   FileSpreadsheet,
+  FileText,
   Landmark,
   Plus,
   ReceiptText,
 } from 'lucide-react';
 import { useRestaurant } from '../context/RestaurantContext';
+import {
+  exportExpensesPDF,
+  exportInvoicePDF,
+  exportInvoicesCSV,
+  exportSalesLedgerPDF,
+} from '../utils/exportReports';
 
 export function AccountantView() {
   const {
@@ -48,21 +56,25 @@ export function AccountantView() {
   };
 
   const handleExportCSV = () => {
-    const header = 'Factura,Orden,Fecha,Cliente,NIT,Subtotal,IVA,Total,Metodo\n';
-    const rows = invoices
-      .map(
-        (i) =>
-          `${i.id},${i.orderId},${i.date},"${i.customer}",${i.taxId},${i.subtotal},${i.tax},${i.total},${i.method}`
-      )
-      .join('\n');
-    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'savora_libro_facturas_2026.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+    exportInvoicesCSV(invoices);
     notify('Libro Fiscal Exportado', 'Archivo CSV descargado correctamente', 'emerald');
+  };
+
+  const handleExportLedgerPDF = () => {
+    exportSalesLedgerPDF({
+      invoices,
+      expenses,
+      includeExpenses: true,
+      summary: { monthlyRevenueBase, liveIva, totalExpenses, netMargin },
+      title: 'Libro Diario, Impuestos & Facturas',
+      filePrefix: 'savora_libro_contable',
+    });
+    notify('Libro Contable en PDF', 'Reporte completo descargado en PDF', 'emerald');
+  };
+
+  const handleExportExpensesPDF = () => {
+    exportExpensesPDF(expenses);
+    notify('Egresos Exportados', 'Reporte de egresos descargado en PDF', 'emerald');
   };
 
   return (
@@ -82,13 +94,22 @@ export function AccountantView() {
             </h2>
           </div>
         </div>
-        <button
-          onClick={handleExportCSV}
-          className="px-4 py-2.5 rounded-md bg-[#C5A059] text-[#0F2A24] text-xs font-bold flex items-center gap-2 hover:bg-[#d6b36f] transition self-start md:self-auto cursor-pointer"
-        >
-          <Download className="w-4 h-4" />
-          Exportar Libro de Ventas (CSV)
-        </button>
+        <div className="flex flex-wrap gap-2 self-start md:self-auto">
+          <button
+            onClick={handleExportLedgerPDF}
+            className="px-4 py-2.5 rounded-md bg-[#C5A059] text-[#0F2A24] text-xs font-bold flex items-center gap-2 hover:bg-[#d6b36f] transition cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            Exportar Libro (PDF)
+          </button>
+          <button
+            onClick={handleExportCSV}
+            className="px-4 py-2.5 rounded-md bg-[#183D34] border border-[#C5A059]/40 text-[#F6F4EF] text-xs font-bold flex items-center gap-2 hover:bg-[#215145] transition cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-[#C5A059]" />
+            Exportar Ventas (CSV)
+          </button>
+        </div>
       </div>
 
       {/* Accounting KPIs */}
@@ -132,7 +153,7 @@ export function AccountantView() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Left: Libro de Egresos & Cuentas por Pagar */}
         <div className="xl:col-span-7 bg-white rounded-lg border border-[#E5E0D5] p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-bold text-base text-[#0F2A24] flex items-center gap-2">
                 <Landmark className="w-4 h-4 text-[#C5A059]" />
@@ -142,6 +163,14 @@ export function AccountantView() {
                 Incluye reposiciones de stock realizadas por Gerencia/Cocina.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={handleExportExpensesPDF}
+              className="px-3 py-1.5 rounded-md bg-[#F6F4EF] border border-[#E5E0D5] hover:border-[#0F2A24] text-[11px] font-semibold text-[#0F2A24] flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[#8B2635]" />
+              PDF Egresos
+            </button>
           </div>
 
           {/* Quick Manual Expense Form */}
@@ -264,12 +293,23 @@ export function AccountantView() {
                       <strong className="text-[#0F2A24]">${inv.total.toFixed(2)}</strong>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setPreviewInvoice({ invoice: inv, order: ord })}
-                    className="w-full py-1.5 rounded-md bg-white border border-[#E5E0D5] hover:border-[#0F2A24] text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" /> Inspeccionar Comprobante
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setPreviewInvoice({ invoice: inv, order: ord })}
+                      className="flex-1 py-1.5 rounded-md bg-white border border-[#E5E0D5] hover:border-[#0F2A24] text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> Inspeccionar
+                    </button>
+                    <button
+                      onClick={() => {
+                        exportInvoicePDF(inv, ord);
+                        notify('Factura PDF descargada', inv.id, 'emerald');
+                      }}
+                      className="px-3 py-1.5 rounded-md bg-[#0F2A24] text-[#F6F4EF] hover:bg-[#183D34] text-[11px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer"
+                    >
+                      <FileDown className="w-3.5 h-3.5 text-[#C5A059]" /> PDF
+                    </button>
+                  </div>
                 </div>
               );
             })}

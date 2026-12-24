@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS menu_items (
   accent TEXT NOT NULL,
   badge TEXT NOT NULL,
   available BOOLEAN NOT NULL DEFAULT TRUE,
+  image_url TEXT NOT NULL DEFAULT '',
   stock_ingredient_id TEXT REFERENCES stock_ingredients(id) ON DELETE SET NULL
 );
 

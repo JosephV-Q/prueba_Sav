@@ -29,6 +29,7 @@ const mapMenu = (row) => ({
   accent: row.accent,
   badge: row.badge,
   available: Boolean(row.available),
+  imageUrl: row.image_url ?? row.imageUrl ?? '',
   stockIngredientId: row.stock_ingredient_id ?? row.stockIngredientId,
 });
 
@@ -554,6 +555,179 @@ export async function toggleMenuItem(menuId) {
     [menuId]
   );
   return rows[0] ? mapMenu(rows[0]) : null;
+}
+
+const VALID_IMAGE_DATA_URL = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const VALID_IMAGE_HTTP_URL = /^https?:\/\/.+/i;
+
+export function validateImageUrl(imageUrl) {
+  if (imageUrl === undefined || imageUrl === null) return undefined;
+  const trimmed = String(imageUrl).trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 700_000) {
+    const err = new Error('La imagen es demasiado pesada. Usa una imagen más ligera o URL.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!VALID_IMAGE_HTTP_URL.test(trimmed) && !VALID_IMAGE_DATA_URL.test(trimmed)) {
+    const err = new Error(
+      'Formato de imagen inválido. Usa una URL http(s):// o sube una imagen PNG/JPG/WebP válida.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  return trimmed;
+}
+
+export async function updateMenuItem(menuId, updates = {}) {
+  const sanitizedImage =
+    updates.imageUrl !== undefined ? validateImageUrl(updates.imageUrl) : undefined;
+
+  let nextPrice;
+  if (updates.price !== undefined) {
+    nextPrice = Number(updates.price);
+    if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+      const err = new Error('El precio debe ser un número mayor a 0.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  let nextPrepTime;
+  if (updates.prepTime !== undefined) {
+    nextPrepTime = Math.round(Number(updates.prepTime));
+    if (!Number.isFinite(nextPrepTime) || nextPrepTime < 1) {
+      const err = new Error('El tiempo de preparación debe ser al menos 1 minuto.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const nextName =
+    updates.name !== undefined ? String(updates.name).trim() : undefined;
+  if (nextName !== undefined && !nextName) {
+    const err = new Error('El nombre del producto no puede quedar vacío.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const nextCategory =
+    updates.category !== undefined ? String(updates.category).trim() : undefined;
+  const nextDescription =
+    updates.description !== undefined ? String(updates.description).trim() : undefined;
+  const nextAvailable =
+    updates.available !== undefined ? Boolean(updates.available) : undefined;
+
+  if (!hasDatabaseUrl()) {
+    const item = memoryStore.menu.find((m) => m.id === menuId);
+    if (!item) return null;
+    if (nextName !== undefined) item.name = nextName;
+    if (nextCategory !== undefined && nextCategory) item.category = nextCategory;
+    if (nextPrice !== undefined) item.price = Number(nextPrice.toFixed(2));
+    if (nextPrepTime !== undefined) item.prepTime = nextPrepTime;
+    if (nextDescription !== undefined) item.description = nextDescription;
+    if (nextAvailable !== undefined) item.available = nextAvailable;
+    if (sanitizedImage !== undefined) item.imageUrl = sanitizedImage;
+    return item;
+  }
+
+  const sql = await ensureDbReady();
+  const existing = await sql.query('SELECT * FROM menu_items WHERE id = $1 LIMIT 1', [menuId]);
+  if (!existing[0]) return null;
+  const current = mapMenu(existing[0]);
+
+  const rows = await sql.query(
+    `UPDATE menu_items
+     SET name = $1,
+         category = $2,
+         price = $3,
+         prep_time = $4,
+         description = $5,
+         available = $6,
+         image_url = $7
+     WHERE id = $8
+     RETURNING *`,
+    [
+      nextName ?? current.name,
+      nextCategory || current.category,
+      nextPrice !== undefined ? Number(nextPrice.toFixed(2)) : current.price,
+      nextPrepTime ?? current.prepTime,
+      nextDescription ?? current.description,
+      nextAvailable ?? current.available,
+      sanitizedImage ?? current.imageUrl,
+      menuId,
+    ]
+  );
+  return rows[0] ? mapMenu(rows[0]) : null;
+}
+
+export async function createMenuItem({
+  name,
+  category = 'Platos Fuertes',
+  price,
+  prepTime = 12,
+  description = '',
+  tags = [],
+  accent = '#183D34',
+  imageUrl = '',
+}) {
+  const cleanName = String(name || '').trim();
+  const numPrice = Number(price);
+  const numPrep = Math.max(1, Math.round(Number(prepTime || 12)));
+  if (!cleanName || !Number.isFinite(numPrice) || numPrice <= 0) {
+    const err = new Error('Nombre del producto y precio válido mayor a 0 son requeridos.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const cleanImage = validateImageUrl(imageUrl) || '';
+  const cleanTags = Array.isArray(tags) ? tags : [];
+  const badge =
+    cleanName
+      .split(/\s+/)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .slice(0, 2)
+      .join('') || 'SV';
+  const id = `m-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+
+  if (!hasDatabaseUrl()) {
+    const newItem = {
+      id,
+      name: cleanName,
+      category,
+      price: Number(numPrice.toFixed(2)),
+      prepTime: numPrep,
+      description: String(description || '').trim() || 'Preparación especial de la casa.',
+      tags: cleanTags,
+      accent,
+      badge,
+      available: true,
+      imageUrl: cleanImage,
+      stockIngredientId: null,
+    };
+    memoryStore.menu.push(newItem);
+    return newItem;
+  }
+
+  const sql = await ensureDbReady();
+  const rows = await sql.query(
+    `INSERT INTO menu_items (id, name, category, price, prep_time, description, tags, accent, badge, available, image_url, stock_ingredient_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, TRUE, $10, NULL)
+     RETURNING *`,
+    [
+      id,
+      cleanName,
+      category,
+      Number(numPrice.toFixed(2)),
+      numPrep,
+      String(description || '').trim() || 'Preparación especial de la casa.',
+      JSON.stringify(cleanTags),
+      accent,
+      badge,
+      cleanImage,
+    ]
+  );
+  return mapMenu(rows[0]);
 }
 
 export async function restockStockItem(stockId, addAmount) {

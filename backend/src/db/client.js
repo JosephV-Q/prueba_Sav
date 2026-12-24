@@ -77,8 +77,10 @@ const SCHEMA_STATEMENTS = [
     accent TEXT NOT NULL,
     badge TEXT NOT NULL,
     available BOOLEAN NOT NULL DEFAULT TRUE,
+    image_url TEXT NOT NULL DEFAULT '',
     stock_ingredient_id TEXT REFERENCES stock_ingredients(id) ON DELETE SET NULL
   )`,
+  `ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS restaurant_tables (
     id TEXT PRIMARY KEY,
     number TEXT UNIQUE NOT NULL,
@@ -164,10 +166,10 @@ export async function seedOperationalData(sql, { reset = false } = {}) {
 
     for (const m of INITIAL_MENU) {
       await sql.query(
-        `INSERT INTO menu_items (id, name, category, price, prep_time, description, tags, accent, badge, available, stock_ingredient_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)
+        `INSERT INTO menu_items (id, name, category, price, prep_time, description, tags, accent, badge, available, image_url, stock_ingredient_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)
          ON CONFLICT (id) DO NOTHING`,
-        [m.id, m.name, m.category, m.price, m.prepTime, m.description, JSON.stringify(m.tags), m.accent, m.badge, m.available, m.stockIngredientId]
+        [m.id, m.name, m.category, m.price, m.prepTime, m.description, JSON.stringify(m.tags), m.accent, m.badge, m.available, m.imageUrl || '', m.stockIngredientId]
       );
     }
 
