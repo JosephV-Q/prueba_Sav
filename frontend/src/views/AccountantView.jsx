@@ -275,7 +275,7 @@ export function AccountantView() {
                     <span className="font-mono font-bold text-[#0F2A24]">{inv.id}</span>
                     <span className="text-[11px] text-[#5C6662]">{inv.method}</span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-wrap justify-between gap-1">
                     <span className="font-medium text-[#141917]">{inv.customer}</span>
                     <span className="text-[#5C6662]">NIT: {inv.taxId}</span>
                   </div>

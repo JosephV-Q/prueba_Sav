@@ -257,7 +257,7 @@ export function ChefView() {
               return (
                 <div
                   key={s.id}
-                  className={`flex items-center justify-between gap-3 p-3 rounded-md border ${
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border ${
                     isLow
                       ? 'bg-[#8B2635]/5 border-[#8B2635]/30'
                       : 'bg-[#F6F4EF]/50 border-[#E5E0D5]'

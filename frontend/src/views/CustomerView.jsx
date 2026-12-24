@@ -125,7 +125,7 @@ export function CustomerView() {
 
           {/* Live Order Tracker */}
           {trackedOrder && (
-            <div className="bg-[#183D34]/90 border border-[#C5A059]/30 rounded-lg p-4 min-w-[290px] max-w-sm">
+            <div className="bg-[#183D34]/90 border border-[#C5A059]/30 rounded-lg p-4 w-full sm:min-w-[290px] lg:max-w-sm">
               <div className="flex items-center justify-between text-xs mb-2">
                 <span className="text-[#C5A059] font-bold tracking-wider uppercase">
                   Seguimiento {trackedOrder.id}
@@ -240,7 +240,7 @@ export function CustomerView() {
                     <p className="text-xs text-[#5C6662] leading-relaxed">{item.description}</p>
                   </div>
 
-                  <div className="pt-4 mt-3 border-t border-[#F0ECE3] flex items-center justify-between">
+                  <div className="pt-4 mt-3 border-t border-[#F0ECE3] flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] text-[#5C6662] flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-[#C5A059]" />
                       {item.available ? `${item.prepTime} min aprox.` : 'Agotado temporalmente'}
@@ -285,7 +285,7 @@ export function CustomerView() {
         {/* Right: Checkout */}
         <form
           onSubmit={handleCheckout}
-          className="xl:col-span-4 bg-white rounded-lg border border-[#E5E0D5] shadow-sm p-5 space-y-4 sticky top-24"
+          className="xl:col-span-4 bg-white rounded-lg border border-[#E5E0D5] shadow-sm p-5 space-y-4 xl:sticky xl:top-24"
         >
           <div className="flex items-center justify-between border-b border-[#F0ECE3] pb-3">
             <div className="flex items-center gap-2">

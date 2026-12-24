@@ -112,7 +112,7 @@ function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F4EF] text-[#141917]">
       {/* Top Global Bar */}
-      <header className="sticky top-0 z-40 bg-[#0F2A24] text-[#F6F4EF] border-b border-[#C5A059]/25 shadow-md">
+      <header className="lg:sticky lg:top-0 z-40 bg-[#0F2A24] text-[#F6F4EF] border-b border-[#C5A059]/25 shadow-md">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Brand */}
           <div className="flex items-center justify-between gap-4">
@@ -157,7 +157,7 @@ function AppShell() {
           </div>
 
           {/* Role Switcher Tabs (Admin sees all perspectives; each operational user sees their assigned role) */}
-          <nav className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+          <nav className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 max-w-full">
             {visibleRoles.map((role) => {
               const Icon = ROLE_ICONS[role.id];
               const active = effectiveRole === role.id;
@@ -261,7 +261,7 @@ function AppShell() {
         <div className="max-w-[1440px] mx-auto">
           {mockupFrameMode ? (
             <div
-              className={`mx-auto rounded-xl border-[10px] border-[#141917] bg-[#F6F4EF] shadow-2xl overflow-hidden transition-all ${
+              className={`mx-auto rounded-xl border-4 lg:border-[10px] border-[#141917] bg-[#F6F4EF] shadow-2xl overflow-hidden transition-all ${
                 effectiveRole === 'cliente'
                   ? 'max-w-[1100px]'
                   : effectiveRole === 'mesero'
@@ -290,7 +290,7 @@ function AppShell() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#0F2A24] text-[#F6F4EF] border border-[#C5A059]/50 rounded-lg px-4 py-3 shadow-2xl flex items-start gap-3">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 sm:max-w-sm bg-[#0F2A24] text-[#F6F4EF] border border-[#C5A059]/50 rounded-lg px-4 py-3 shadow-2xl flex items-start gap-3">
           <span
             className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
               toast.tone === 'burgundy'

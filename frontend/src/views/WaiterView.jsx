@@ -246,7 +246,7 @@ export function WaiterView() {
         </div>
 
         {/* Right: Quick Waiter POS Terminal */}
-        <div className="xl:col-span-5 bg-white rounded-lg border border-[#E5E0D5] p-5 shadow-xs space-y-4 sticky top-24">
+        <div className="xl:col-span-5 bg-white rounded-lg border border-[#E5E0D5] p-5 shadow-xs space-y-4 xl:sticky xl:top-24">
           <div className="flex items-center justify-between border-b border-[#F0ECE3] pb-3">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#C5A059]">
@@ -263,7 +263,7 @@ export function WaiterView() {
           </div>
 
           {/* Quick Menu Picker */}
-          <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
             {menu.map((m) => (
               <button
                 key={m.id}

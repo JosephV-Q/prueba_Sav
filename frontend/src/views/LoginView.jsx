@@ -220,7 +220,7 @@ export function LoginView() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 py-8 px-4 sm:px-8">
+      <main className="flex-1 py-5 sm:py-8 px-3 sm:px-8">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Login / Register Form */}
           <div className="lg:col-span-5 bg-white rounded-lg border border-[#E5E0D5] shadow-sm overflow-hidden">
@@ -451,7 +451,7 @@ export function LoginView() {
             </div>
 
             {usersError && (
-              <div className="p-3 rounded-md bg-[#C5A059]/15 border border-[#C5A059]/45 text-xs text-[#6e541e] flex items-center justify-between gap-3">
+              <div className="p-3 rounded-md bg-[#C5A059]/15 border border-[#C5A059]/45 text-xs text-[#6e541e] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>

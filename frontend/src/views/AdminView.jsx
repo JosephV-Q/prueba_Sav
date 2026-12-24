@@ -661,7 +661,7 @@ export function AdminView() {
                       </td>
                       <td className="py-3 px-2 text-[#5C6662]">{s.category}</td>
                       <td className="py-3 px-2 text-[#5C6662]">{s.supplier}</td>
-                      <td className="py-3 px-2 w-48">
+                      <td className="py-3 px-2 min-w-[150px] w-48">
                         <div className="flex justify-between mb-1">
                           <span className="font-bold text-[#0F2A24]">
                             {s.qty} {s.unit}
